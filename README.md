@@ -126,7 +126,7 @@ Open http://localhost:3000 — redirects to the Postman-style workspace at `/wor
 - **Collections CRUD** — create, rename, delete collections; save/edit/delete requests; folder nesting; import/export Postman Collection v2 JSON
 - **Environments** — `{{variable}}` substitution in URL, headers, and body at send time
 - **History** — auto-recorded requests, searchable, re-openable, per-entry delete
-- **Bonus** — cURL code snippets, Ctrl+Enter to send, dark Postman-style UI, optional pre-request/test scripts (NestJS runner)
+- **Bonus** — cURL code snippets, Ctrl+Enter to send, dark Postman-style UI, sandboxed pre-request/test scripts (QuickJS)
 
 ## Seed Data
 
