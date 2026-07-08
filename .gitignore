@@ -1,0 +1,16 @@
+node_modules/
+.next/
+.env*.local
+!.env.example
+*.db
+__pycache__/
+*.pyc
+backend/venv/
+api/dist/
+api/keys/
+api/node_modules/
+server/dist/
+server/node_modules/
+.DS_Store
+*.tsbuildinfo
+terminals/

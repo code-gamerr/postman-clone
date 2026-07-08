@@ -1,0 +1,11 @@
+process.env.NODE_ENV = "test";
+process.env.MONGODB_URI = process.env.MONGODB_URI ?? "mongodb://localhost:27017/postman_platform_test";
+process.env.REDIS_URL = process.env.REDIS_URL ?? "redis://localhost:6379";
+process.env.S3_ENDPOINT = process.env.S3_ENDPOINT ?? "http://localhost:9000";
+process.env.S3_REGION = process.env.S3_REGION ?? "us-east-1";
+process.env.S3_ACCESS_KEY = process.env.S3_ACCESS_KEY ?? "minioadmin";
+process.env.S3_SECRET_KEY = process.env.S3_SECRET_KEY ?? "minioadmin";
+process.env.S3_BUCKET = process.env.S3_BUCKET ?? "postman-platform-test";
+process.env.ENCRYPTION_KEY_ID = process.env.ENCRYPTION_KEY_ID ?? "test-key-v1";
+process.env.ENCRYPTION_MASTER_KEY = process.env.ENCRYPTION_MASTER_KEY ?? "test-master-key-32-bytes-long!!";
+process.env.SANDBOX_TIMEOUT_MS = process.env.SANDBOX_TIMEOUT_MS ?? "1000";
