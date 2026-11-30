@@ -288,6 +288,20 @@ Before deploying to production:
 - [ ] Configure rate limiting (not included in this implementation)
 - [ ] Set up logging and alerting
 
+## DNS Rebinding Mitigation
+
+The SSRF guard resolves DNS once and validates resolved IPs before making requests. While complete DNS pinning at the connection level is complex with HTTPS due to TLS/SNI requirements, the validation provides protection against most DNS rebinding attacks.
+
+**For production deployments**, use the **allowlist feature** to eliminate DNS rebinding risk:
+- Configure `SSRF_ALLOWED_DOMAINS` with trusted domains
+- Allowlisted domains skip DNS resolution entirely
+- Provides strongest protection against DNS rebinding
+
+Example production config:
+```bash
+SSRF_ALLOWED_DOMAINS=api.example.com,httpbin.org,jsonplaceholder.typicode.com
+```
+
 ## Known Limitations
 
 1. **Rate Limiting:** Not implemented. Should be added for production.
@@ -295,6 +309,7 @@ Before deploying to production:
 3. **Database:** SQLite suitable for development only. Use PostgreSQL/MySQL in production.
 4. **Logging:** Basic logging. Should be enhanced with structured logging.
 5. **Monitoring:** No built-in monitoring. Should add APM/metrics collection.
+6. **DNS Rebinding:** Mitigated through validation; use allowlist for complete protection in production.
 
 ## Conclusion
 

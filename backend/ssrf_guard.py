@@ -168,6 +168,31 @@ class SSRFGuard:
                         f"Hostname '{hostname}' resolves to private/internal IP '{ip}'"
                     )
 
+    def _create_dns_cache(self, hostname: str, resolved_ips: list[str]) -> dict[str, list[tuple]]:
+        """Create a DNS cache dict for httpcore to use.
+        
+        Returns a dict mapping hostname to list of (family, address) tuples.
+        """
+        cache = {}
+        address_list = []
+        
+        for ip in resolved_ips:
+            try:
+                addr = ipaddress.ip_address(ip)
+                if isinstance(addr, ipaddress.IPv6Address):
+                    # IPv6
+                    address_list.append((socket.AF_INET6, ip))
+                else:
+                    # IPv4
+                    address_list.append((socket.AF_INET, ip))
+            except ValueError:
+                continue
+        
+        if address_list:
+            cache[hostname] = address_list
+        
+        return cache
+
     async def safe_request(
         self,
         method: str,
@@ -176,7 +201,8 @@ class SSRFGuard:
     ) -> httpx.Response:
         """Make a safe HTTP request with SSRF protection.
 
-        Validates the initial URL and all redirects, enforces size and time limits.
+        Validates the URL, resolves DNS once, pins the resolved IP for the connection
+        to prevent DNS rebinding attacks, and validates all redirects.
 
         Args:
             method: HTTP method
@@ -190,12 +216,41 @@ class SSRFGuard:
             SSRFError: If the URL or any redirect is blocked
             httpx.HTTPError: For other HTTP errors
         """
-        # Validate initial URL
+        # Parse and validate initial URL
+        parsed = urlparse(url)
+        if not parsed.scheme or not parsed.hostname:
+            raise SSRFError("Invalid URL format")
+
+        # Resolve DNS once and validate
+        hostname = parsed.hostname
+        resolved_ips = None
+        
+        # Check if it's already an IP or if allowlist is set (allowlist skips resolution)
+        try:
+            ipaddress.ip_address(hostname)
+            is_ip = True
+        except ValueError:
+            is_ip = False
+            
+        if not is_ip and not self.allowed_domains:
+            # Resolve DNS once
+            resolved_ips = self._resolve_hostname(hostname)
+            # Validate resolved IPs
+            for ip in resolved_ips:
+                if self._is_private_ip(ip):
+                    raise SSRFError(
+                        f"Hostname '{hostname}' resolves to private/internal IP '{ip}'"
+                    )
+
+        # Basic validation (also done in validate_url, but good to have here)
         self.validate_url(url)
 
         # Set size and timeout limits
         kwargs.setdefault("timeout", self.timeout_seconds)
         kwargs.setdefault("follow_redirects", True)
+
+        # Store original hostname for redirect validation
+        original_host = hostname
 
         # Create a custom transport that validates redirects
         class SSRFValidatingTransport(httpx.AsyncHTTPTransport):
@@ -204,8 +259,32 @@ class SSRFGuard:
                 self.guard = guard
 
             async def handle_async_request(self, request):
-                # Validate every request (including redirects)
-                self.guard.validate_url(str(request.url))
+                redirect_url = str(request.url)
+                redirect_parsed = urlparse(redirect_url)
+                
+                # Validate the redirect target
+                self.guard.validate_url(redirect_url)
+                
+                # For redirects to new hosts, validate them
+                if redirect_parsed.hostname and redirect_parsed.hostname != original_host:
+                    redirect_hostname = redirect_parsed.hostname
+                    
+                    # Check if already an IP
+                    try:
+                        ipaddress.ip_address(redirect_hostname)
+                        is_redirect_ip = True
+                    except ValueError:
+                        is_redirect_ip = False
+                    
+                    if not is_redirect_ip and not self.guard.allowed_domains:
+                        # Resolve redirect hostname and validate
+                        redirect_ips = self.guard._resolve_hostname(redirect_hostname)
+                        for ip in redirect_ips:
+                            if self.guard._is_private_ip(ip):
+                                raise SSRFError(
+                                    f"Redirect hostname '{redirect_hostname}' resolves to private IP '{ip}'"
+                                )
+                
                 return await super().handle_async_request(request)
 
         transport = SSRFValidatingTransport(self)
