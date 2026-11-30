@@ -136,10 +136,12 @@ export default function ResponseViewer({ response, loading }: ResponseViewerProp
           </div>
           <div className="flex-1 overflow-auto p-4" style={{ background: "var(--pm-code-bg)" }}>
             {bodyView === "pretty" && isJson(formattedBody) ? (
-              <pre
-                className="font-mono text-xs leading-relaxed"
-                dangerouslySetInnerHTML={{ __html: highlightJson(formattedBody) }}
-              />
+              <div className="pm-json-preview">
+                <pre
+                  className="font-mono text-xs leading-relaxed"
+                  dangerouslySetInnerHTML={{ __html: highlightJson(formattedBody) }}
+                />
+              </div>
             ) : (
               <pre className="whitespace-pre-wrap font-mono text-xs">{formattedBody}</pre>
             )}

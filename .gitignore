@@ -3,9 +3,13 @@ node_modules/
 .env*.local
 !.env.example
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
 __pycache__/
 *.pyc
 backend/venv/
+backend/.venv/
 api/dist/
 api/keys/
 api/node_modules/
@@ -14,3 +18,7 @@ server/node_modules/
 .DS_Store
 *.tsbuildinfo
 terminals/
+.pytest_cache/
+.coverage
+htmlcov/
+*.log

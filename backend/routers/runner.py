@@ -7,9 +7,11 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from config import config
 from database import get_db
 from models import Environment, EnvironmentVariable, HistoryEntry
 from script_sandbox import run_script
+from ssrf_guard import SSRFError, SSRFGuard
 from utils import (
     build_url_with_params,
     parse_json_field,
@@ -231,21 +233,28 @@ async def run_request(payload: RunRequest, db: Session = Depends(get_db)):
     response_body = ""
 
     try:
-        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-            request_kwargs: dict[str, Any] = {"headers": request_headers}
+        ssrf_guard = SSRFGuard(
+            allowed_domains=config.SSRF_ALLOWED_DOMAINS,
+            max_size_bytes=config.SSRF_MAX_SIZE_BYTES,
+            timeout_seconds=config.SSRF_TIMEOUT_SECONDS,
+        )
 
-            if content is not None:
-                if payload.body_type == "raw":
-                    request_kwargs["content"] = content
-                elif payload.body_type in ("form-data", "x-www-form-urlencoded"):
-                    request_kwargs["data"] = content
+        request_kwargs: dict[str, Any] = {"headers": request_headers}
 
-            response = await client.request(method, final_url, **request_kwargs)
-            status = response.status_code
-            response_headers = dict(response.headers)
-            response_body = response.text
+        if content is not None:
+            if payload.body_type == "raw":
+                request_kwargs["content"] = content
+            elif payload.body_type in ("form-data", "x-www-form-urlencoded"):
+                request_kwargs["data"] = content
+
+        response = await ssrf_guard.safe_request(method, final_url, **request_kwargs)
+        status = response.status_code
+        response_headers = dict(response.headers)
+        response_body = response.text
+    except SSRFError as exc:
+        error_msg = f"Security error: {exc}"
     except httpx.TimeoutException:
-        error_msg = "Request timed out after 30 seconds"
+        error_msg = f"Request timed out after {config.SSRF_TIMEOUT_SECONDS} seconds"
     except httpx.RequestError as exc:
         error_msg = f"Network error: {exc}"
     except Exception as exc:
